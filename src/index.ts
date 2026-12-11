@@ -3,6 +3,7 @@ import {
   JupyterFrontEndPlugin
 } from '@jupyterlab/application';
 import { IThemeManager } from '@jupyterlab/apputils';
+import { PageConfig } from '@jupyterlab/coreutils';
 import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import { ITranslator, nullTranslator } from '@jupyterlab/translation';
 import { IFormRendererRegistry } from '@jupyterlab/ui-components';
@@ -42,7 +43,12 @@ const plugin: JupyterFrontEndPlugin<IMcpManager> = {
 
     const settings = await settingRegistry?.load(PLUGIN_IDS.manager);
 
-    const manager = new McpManager({ serverSettings, settings });
+    // The server extension advertises itself in the page config. Without it
+    // (e.g. in JupyterLite), skip the backend requests to avoid 404 errors.
+    const hasBackend =
+      PageConfig.getOption('jupyterMcpManagerBackend').toLowerCase() === 'true';
+
+    const manager = new McpManager({ serverSettings, settings, hasBackend });
 
     // Register settings panel
     if (settings) {

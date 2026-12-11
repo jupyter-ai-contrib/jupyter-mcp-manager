@@ -24,6 +24,7 @@ export class McpManager implements IMcpManager {
     this._servers = [];
     this._backendServers = [];
     this._settings = options.settings ?? null;
+    this._hasBackend = options.hasBackend ?? true;
 
     if (this._settings) {
       this._settings.changed.connect(() => this._rebuildMergedList(), this);
@@ -47,6 +48,9 @@ export class McpManager implements IMcpManager {
   }
 
   private async _notifyBackend(): Promise<void> {
+    if (!this._hasBackend) {
+      return;
+    }
     try {
       await requestAPI<void>('notify', this._serverSettings, {
         method: 'POST'
@@ -61,6 +65,9 @@ export class McpManager implements IMcpManager {
    * backendServersChanged if the list changed.
    */
   private async _loadBackendServers(reload: boolean = false): Promise<void> {
+    if (!this._hasBackend) {
+      return;
+    }
     try {
       const data = await requestAPI<{ mcp_servers: IMcpServerEntry[] }>(
         `servers${reload ? '?reload=1' : ''}`,
@@ -179,6 +186,11 @@ export class McpManager implements IMcpManager {
    * Persist a backend server via the REST API and refresh the backend list.
    */
   async saveBackendServer(server: IMcpServer): Promise<void> {
+    if (!this._hasBackend) {
+      throw new Error(
+        'The jupyter-mcp-manager server extension is not available'
+      );
+    }
     await requestAPI<void>('servers', this._serverSettings, {
       method: 'PUT',
       body: JSON.stringify(server),
@@ -198,6 +210,7 @@ export class McpManager implements IMcpManager {
 
   private _serverSettings: ServerConnection.ISettings;
   private _settings: ISettingRegistry.ISettings | null;
+  private _hasBackend: boolean;
   private _servers: IMcpServerEntry[];
   private _backendServers: IMcpServerEntry[];
   private _serversChanged = new Signal<IMcpManager, void>(this);
@@ -214,5 +227,11 @@ export namespace McpManager {
   export interface IOptions {
     serverSettings: ServerConnection.ISettings;
     settings?: ISettingRegistry.ISettings;
+    /**
+     * Whether the jupyter-mcp-manager server extension is available.
+     * When false, no request is sent to the backend (e.g. in JupyterLite).
+     * Defaults to true.
+     */
+    hasBackend?: boolean;
   }
 }

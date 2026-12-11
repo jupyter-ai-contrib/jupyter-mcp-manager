@@ -64,6 +64,14 @@ class McpManagerExtension(ExtensionApp):
         )
         self.serverapp.web_app.settings["mcp_manager"] = manager
 
+        # Advertise the backend to the frontend through the page config, so that
+        # frontends without this server extension (e.g. JupyterLite) do not try
+        # to reach the REST API.
+        page_config = self.serverapp.web_app.settings.setdefault(
+            "page_config_data", {}
+        )
+        page_config["jupyterMcpManagerBackend"] = True
+
         base_url = self.serverapp.web_app.settings["base_url"]
         host_pattern = ".*$"
 
