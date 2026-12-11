@@ -73,6 +73,36 @@ You can also configure MCP servers by creating a `mcp_servers.json` file in your
 }
 ```
 
+### Preventing users from configuring MCP servers
+
+A deployment can restrict the MCP servers to the ones defined by the administrator:
+
+```python
+# jupyter_server_config.py
+c.McpManagerExtension.allow_user_config = False
+```
+
+With this option, only these sources are loaded:
+
+- the servers registered by other extensions (e.g. `jupyter-server-mcp`),
+- the `mcp_settings.json` / `mcp_servers.json` files of the environment and system Jupyter config directories (e.g. `/etc/jupyter`, `<sys.prefix>/etc/jupyter`),
+- the files listed in `c.McpManagerExtension.extra_config_paths`.
+
+The user config directories (e.g. `~/.jupyter`) and the JupyterLab user settings are ignored, the REST API rejects writes (`403`), and the settings panel is read-only.
+
+The option is forwarded to the frontend through the page config option `mcpManagerLockUserConfig`. In JupyterLite, where there is no server, set it in `jupyter-lite.json`:
+
+```json
+{
+  "jupyter-config-data": {
+    "mcpManagerLockUserConfig": true
+  }
+}
+```
+
+> [!NOTE]
+> This option controls which MCP servers are given to the MCP clients (e.g. AI personas). It is not a security boundary: a user with access to a terminal or a kernel can still run their own MCP servers or clients.
+
 ### Server Configuration Options
 
 #### HTTP Server (Remote Endpoint)

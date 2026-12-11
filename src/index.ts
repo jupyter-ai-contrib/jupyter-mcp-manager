@@ -3,6 +3,7 @@ import {
   JupyterFrontEndPlugin
 } from '@jupyterlab/application';
 import { IThemeManager } from '@jupyterlab/apputils';
+import { PageConfig } from '@jupyterlab/coreutils';
 import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import { ITranslator, nullTranslator } from '@jupyterlab/translation';
 import { IFormRendererRegistry } from '@jupyterlab/ui-components';
@@ -42,7 +43,18 @@ const plugin: JupyterFrontEndPlugin<IMcpManager> = {
 
     const settings = await settingRegistry?.load(PLUGIN_IDS.manager);
 
-    const manager = new McpManager({ serverSettings, settings });
+    // The administrator can lock the user configuration, through the
+    // `McpManagerExtension.allow_user_config` server option, or the
+    // `mcpManagerLockUserConfig` page config option (e.g. in JupyterLite).
+    const allowUserConfig =
+      String(PageConfig.getOption('mcpManagerLockUserConfig')).toLowerCase() !==
+      'true';
+
+    const manager = new McpManager({
+      serverSettings,
+      settings,
+      allowUserConfig
+    });
 
     // Register settings panel
     if (settings) {

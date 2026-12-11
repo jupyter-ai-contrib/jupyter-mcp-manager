@@ -3,7 +3,7 @@
 
 from jupyter_server.extension.application import ExtensionApp
 from jupyter_server.utils import url_path_join
-from traitlets import List, Unicode
+from traitlets import Bool, List, Unicode
 
 try:
     from jupyterlab.labapp import LabServerApp
@@ -37,6 +37,17 @@ class McpManagerExtension(ExtensionApp):
         help="Additional config file paths to load"
     ).tag(config=True)
 
+    allow_user_config = Bool(
+        True,
+        help=(
+            "Whether users can configure MCP servers. When False, only the servers "
+            "registered by other extensions, the ones from the environment and system "
+            "Jupyter config directories, and the ones from `extra_config_paths` are "
+            "loaded. The user config directories and the JupyterLab user settings are "
+            "ignored, the REST API rejects writes and the settings panel is read-only."
+        ),
+    ).tag(config=True)
+
     def initialize_settings(self):
         """Initialize extension settings."""
         super().initialize_settings()
@@ -61,8 +72,15 @@ class McpManagerExtension(ExtensionApp):
             log=self.log,
             lab_server_app=lab_server_app,
             extra_config_paths=self.extra_config_paths,
+            allow_user_config=self.allow_user_config,
         )
         self.serverapp.web_app.settings["mcp_manager"] = manager
+
+        # Expose the lock to the frontend through the page config. A positive
+        # "locked" flag is used because `PageConfig.getOption()` can't tell a
+        # `false` value from a missing one.
+        page_config = self.serverapp.web_app.settings.setdefault("page_config_data", {})
+        page_config["mcpManagerLockUserConfig"] = not self.allow_user_config
 
         base_url = self.serverapp.web_app.settings["base_url"]
         host_pattern = ".*$"

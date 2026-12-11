@@ -67,6 +67,10 @@ interface IServerListProps {
   onSave: (server: IMcpServerEntry) => void;
   onRefresh: () => void;
   onToggleDisabled: (server: IMcpServerEntry) => void;
+  /**
+   * Whether the list is read-only (users can't configure MCP servers).
+   */
+  readOnly: boolean;
   trans: IRenderMime.TranslationBundle;
 }
 
@@ -422,6 +426,7 @@ const McpServerList: React.FC<IServerListProps> = ({
   onSave,
   onRefresh,
   onToggleDisabled,
+  readOnly,
   trans
 }) => {
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
@@ -487,28 +492,40 @@ const McpServerList: React.FC<IServerListProps> = ({
           >
             <Refresh />
           </IconButton>
-          <Button
-            variant="contained"
-            startIcon={<Add />}
-            onClick={() => handleOpenDialog(null)}
-            size="small"
-          >
-            {trans.__('Add Server')}
-          </Button>
+          {!readOnly && (
+            <Button
+              variant="contained"
+              startIcon={<Add />}
+              onClick={() => handleOpenDialog(null)}
+              size="small"
+            >
+              {trans.__('Add Server')}
+            </Button>
+          )}
         </Box>
       </Box>
 
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        {trans.__(
-          "Configure MCP servers to extend JupyterLab's capabilities with external tools and data sources."
-        )}
-      </Typography>
+      {readOnly ? (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          {trans.__(
+            'MCP servers are managed by your administrator and cannot be modified.'
+          )}
+        </Alert>
+      ) : (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          {trans.__(
+            "Configure MCP servers to extend JupyterLab's capabilities with external tools and data sources."
+          )}
+        </Typography>
+      )}
 
       {servers.length === 0 ? (
         <Alert severity="info">
-          {trans.__(
-            'No MCP servers configured. Click "Add Server" to get started.'
-          )}
+          {readOnly
+            ? trans.__('No MCP servers configured.')
+            : trans.__(
+                'No MCP servers configured. Click "Add Server" to get started.'
+              )}
         </Alert>
       ) : (
         <List disablePadding>
@@ -547,9 +564,12 @@ const McpServerList: React.FC<IServerListProps> = ({
                       <Switch
                         className={SWITCH_CLASS}
                         checked={!server.disabled}
+                        disabled={readOnly}
                         onClick={e => {
                           e.stopPropagation();
-                          onToggleDisabled(server);
+                          if (!readOnly) {
+                            onToggleDisabled(server);
+                          }
                         }}
                         size="small"
                         color="primary"
@@ -615,7 +635,7 @@ const McpServerList: React.FC<IServerListProps> = ({
           <Edit fontSize="small" sx={{ mr: 1 }} />
           {menuServer?.editable ? trans.__('Edit') : trans.__('View details')}
         </MenuItem>
-        {menuServer?.deletable && (
+        {!readOnly && menuServer?.deletable && (
           <MenuItem onClick={handleDelete}>
             <Delete fontSize="small" sx={{ mr: 1 }} />
             {trans.__('Delete')}
@@ -690,15 +710,25 @@ export const McpServersSettings: React.FC<IMcpServerPanelProps> = ({
     };
   }, [manager]);
 
+  // When users can't configure MCP servers, only the backend (administrator)
+  // servers are shown, read-only, and the user settings are ignored.
+  const readOnly = !manager.allowUserConfig;
+
   const settingsNames = new Set(settingsMCP.map(s => s.name));
-  const servers: IMcpServerEntry[] = [
-    ...settingsMCP,
-    ...backendMCP
-      .filter(s => !settingsNames.has(s.name))
-      .map(s =>
-        overlayMap.has(s.name) ? { ...s, disabled: overlayMap.get(s.name) } : s
-      )
-  ].sort((a, b) => (a.name < b.name ? -1 : 1));
+  const servers: IMcpServerEntry[] = (
+    readOnly
+      ? backendMCP.map(s => ({ ...s, editable: false, deletable: false }))
+      : [
+          ...settingsMCP,
+          ...backendMCP
+            .filter(s => !settingsNames.has(s.name))
+            .map(s =>
+              overlayMap.has(s.name)
+                ? { ...s, disabled: overlayMap.get(s.name) }
+                : s
+            )
+        ]
+  ).sort((a, b) => (a.name < b.name ? -1 : 1));
 
   const handleSave = async (entry: IMcpServerEntry) => {
     const {
@@ -801,6 +831,7 @@ export const McpServersSettings: React.FC<IMcpServerPanelProps> = ({
           onSave={handleSave}
           onRefresh={handleRefresh}
           onToggleDisabled={handleToggleDisabled}
+          readOnly={readOnly}
           trans={trans}
         />
       )}

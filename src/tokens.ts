@@ -65,6 +65,11 @@ export type IMcpServerEntry = IMcpServer & {
  */
 export interface IMcpManager {
   /**
+   * Whether users are allowed to configure MCP servers. When false, only the
+   * backend (administrator) servers are used and the configuration is read-only.
+   */
+  readonly allowUserConfig: boolean;
+  /**
    * Merged list of all servers (settings + backend).
    * Intended for external consumers such as MCP clients.
    */

@@ -376,4 +376,63 @@ describe('McpManager', () => {
     expect(servers[0].name).toBe('backend-server');
     expect(servers[0].source).toBe('backend');
   });
+
+  describe('when the user configuration is locked', () => {
+    const backendServers: IMcpServerEntry[] = [
+      {
+        name: 'admin-server',
+        type: 'http',
+        url: 'http://admin.example.com',
+        editable: false,
+        deletable: false,
+        source: 'backend',
+        config_file: ''
+      }
+    ];
+
+    it('should ignore settings servers and overlays', async () => {
+      mockRequestAPI.mockResolvedValueOnce({ mcp_servers: backendServers });
+
+      const settings = makeSettings([
+        { name: 'user-server', type: 'stdio', command: '/usr/bin/user' },
+        { name: 'admin-server', disabled: true } as any
+      ]);
+      const manager = new McpManager({
+        serverSettings: mockServerSettings,
+        settings: settings as any,
+        allowUserConfig: false
+      });
+      await waitForSignal(manager, 'serversChanged');
+
+      expect(manager.allowUserConfig).toBe(false);
+      const servers = manager.getMCPServers();
+      expect(servers.map(s => s.name)).toEqual(['admin-server']);
+      expect(settings.changed.connect).not.toHaveBeenCalled();
+    });
+
+    it('should refuse to save backend servers', async () => {
+      const manager = new McpManager({
+        serverSettings: mockServerSettings,
+        allowUserConfig: false
+      });
+
+      await expect(
+        manager.saveBackendServer({
+          name: 'new',
+          type: 'http',
+          url: 'http://new.example.com'
+        })
+      ).rejects.toThrow('not allowed');
+      expect(mockRequestAPI).not.toHaveBeenCalledWith(
+        'servers',
+        expect.anything(),
+        expect.objectContaining({ method: 'PUT' })
+      );
+    });
+
+    it('should allow user configuration by default', () => {
+      const manager = new McpManager({ serverSettings: mockServerSettings });
+      expect(manager.allowUserConfig).toBe(true);
+    });
+  });
 });
