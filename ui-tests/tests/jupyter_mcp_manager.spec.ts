@@ -17,10 +17,16 @@ const HTTP_SERVER = {
   headers: [{ name: 'Authorization', value: 'Bearer token' }]
 };
 
+function addServerButton(page: any) {
+  return page
+    .locator('.jp-mcp-servers-settings')
+    .getByRole('button', { name: 'Add Server' });
+}
+
 async function openMcpSettings(page: any) {
   await page.menu.clickMenuItem('Settings>Settings Editor');
   await page.getByText('MCP Servers').first().click();
-  await page.getByRole('button', { name: 'Add Server' }).waitFor();
+  await addServerButton(page).waitFor();
 }
 
 async function openActionsMenu(page: any, serverName: string) {
@@ -121,9 +127,7 @@ test.describe('MCP Servers Settings panel', () => {
 
   test('should show an Add Server button', async ({ page }) => {
     await openMcpSettings(page);
-    await expect(
-      page.getByRole('button', { name: 'Add Server' })
-    ).toBeVisible();
+    await expect(addServerButton(page)).toBeVisible();
   });
 
   test.describe('server list', () => {
@@ -187,7 +191,7 @@ test.describe('MCP Servers Settings panel', () => {
       await openMcpSettings(page);
 
       // Add a server via the UI (source: settings)
-      await page.getByRole('button', { name: 'Add Server' }).click();
+      await addServerButton(page).click();
       await page.getByRole('dialog').waitFor();
       await page.getByLabel('Name').fill(name);
       await page.getByLabel('URL').fill('http://localhost:9000/mcp');

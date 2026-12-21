@@ -39,6 +39,7 @@ import {
   IMcpServerStdio
 } from './tokens';
 
+const ROOT_CLASS = 'jp-mcp-servers-settings';
 const SWITCH_CLASS = 'jp-mcp-settings-switch';
 
 interface IMcpServerPanelProps {
@@ -464,7 +465,7 @@ const McpServerList: React.FC<IServerListProps> = ({
   };
 
   return (
-    <Box>
+    <Box className={ROOT_CLASS}>
       <Box
         sx={{
           display: 'flex',
