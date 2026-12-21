@@ -4,6 +4,7 @@
 import asyncio
 import json
 import os
+import site
 from typing import Awaitable, Callable, List, Optional, Union
 
 from jupyter_core.paths import jupyter_config_path, jupyter_config_dir
@@ -29,13 +30,19 @@ class McpServerManager:
     - System jupyter config directories (/etc/jupyter, /usr/local/etc/jupyter, etc.)
     - User jupyter config directory (~/.jupyter)
     - User-specified paths (highest priority)
+
+    When ``allow_user_config`` is False, only the administrator-controlled sources
+    are used: servers registered with ``add_server()``, the environment and system
+    config directories, and ``extra_config_paths``. The user config directories,
+    the JupyterLab user settings and the REST API writes are ignored.
     """
 
     def __init__(
         self,
         log=None,
         extra_config_paths: Optional[List[str]] = None,
-        lab_server_app=None
+        lab_server_app=None,
+        allow_user_config: bool = True,
     ):
         """
         Initialize the MCP server manager.
@@ -44,13 +51,23 @@ class McpServerManager:
             log: Logger instance for logging messages
             extra_config_paths: Additional paths to config files to load
             lab_server_app: The JupyterLab server application, used to get the settings directory
+            allow_user_config: Whether users can configure MCP servers (user config
+                directories, JupyterLab settings and REST API writes)
         """
         self.log = log
         self.extra_config_paths = extra_config_paths or []
         self.lab_server_app = lab_server_app
+        self.allow_user_config = allow_user_config
 
-        # Use Jupyter's config directories
+        # Use Jupyter's config directories, without the user ones if users are
+        # not allowed to configure MCP servers.
         self.config_dirs = jupyter_config_path()
+        if not self.allow_user_config:
+            user_dirs = self._get_user_config_dirs()
+            self.config_dirs = [
+                d for d in self.config_dirs
+                if d and os.path.normpath(os.path.expanduser(d)) not in user_dirs
+            ]
 
         self._extra_servers: List[dict] = []
         self._config_file_cache: Optional[McpSettings] = None
@@ -58,6 +75,18 @@ class McpServerManager:
 
         # Observers notified when lab settings change
         self._observers: List[Callable[[], Union[None, Awaitable[None]]]] = []
+
+    @staticmethod
+    def _get_user_config_dirs() -> set:
+        """Return the user-level Jupyter config directories, normalized."""
+        dirs = [jupyter_config_dir()]
+        # Like jupyter_core, also include the config dir of the Python user base
+        # (`pip install --user` prefix), e.g. ~/.local/etc/jupyter.
+        if site.ENABLE_USER_SITE:
+            userbase = site.getuserbase() if hasattr(site, "getuserbase") else site.USER_BASE
+            if userbase:
+                dirs.append(os.path.join(userbase, "etc", "jupyter"))
+        return {os.path.normpath(os.path.expanduser(d)) for d in dirs}
 
     def _get_config_file_paths(self) -> List[str]:
         """Get all possible config file paths to check."""
@@ -192,7 +221,7 @@ class McpServerManager:
         configs = [{"mcp_servers": config_file_servers}]
 
         disabled_names: set = set()
-        lab_settings = self._load_lab_settings()
+        lab_settings = self._load_lab_settings() if self.allow_user_config else None
         if lab_settings:
             full_servers = []
             for s in lab_settings.get("mcp_servers", []):
@@ -314,6 +343,11 @@ class McpServerManager:
 
     def save_user_config(self, servers: List[dict]) -> bool:
         """Save user-level MCP server configuration."""
+        if not self.allow_user_config:
+            if self.log:
+                self.log.warning("User MCP server configuration is not allowed.")
+            return False
+
         config_path = self.get_user_config_path()
         config = {"mcp_servers": servers}
 
@@ -335,6 +369,9 @@ class McpServerManager:
 
     def get_user_servers(self) -> List[dict]:
         """Get user-level MCP server configurations as raw dicts."""
+        if not self.allow_user_config:
+            return []
+
         config_path = self.get_user_config_path()
         if not os.path.exists(config_path):
             return []
@@ -350,7 +387,8 @@ class McpServerManager:
 def get_mcp_manager(
     log=None,
     extra_config_paths: Optional[List[str]] = None,
-    lab_server_app=None
+    lab_server_app=None,
+    allow_user_config: bool = True,
 ) -> McpServerManager:
     """
     Create and return an MCP server manager instance.
@@ -359,6 +397,7 @@ def get_mcp_manager(
         log: Logger instance
         extra_config_paths: Additional config file paths
         lab_server_app: The JupyterLab server application
+        allow_user_config: Whether users can configure MCP servers
 
     Returns:
         McpServerManager: Configured MCP server manager
@@ -366,5 +405,6 @@ def get_mcp_manager(
     return McpServerManager(
         log=log,
         extra_config_paths=extra_config_paths,
-        lab_server_app=lab_server_app
+        lab_server_app=lab_server_app,
+        allow_user_config=allow_user_config,
     )

@@ -25,8 +25,9 @@ export class McpManager implements IMcpManager {
     this._backendServers = [];
     this._settings = options.settings ?? null;
     this._hasBackend = options.hasBackend ?? true;
+    this._allowUserConfig = options.allowUserConfig ?? true;
 
-    if (this._settings) {
+    if (this._settings && this._allowUserConfig) {
       this._settings.changed.connect(() => this._rebuildMergedList(), this);
     }
 
@@ -45,6 +46,13 @@ export class McpManager implements IMcpManager {
    */
   get backendServersChanged(): ISignal<IMcpManager, void> {
     return this._backendServersChanged;
+  }
+
+  /**
+   * Whether users are allowed to configure MCP servers.
+   */
+  get allowUserConfig(): boolean {
+    return this._allowUserConfig;
   }
 
   private async _notifyBackend(): Promise<void> {
@@ -106,7 +114,8 @@ export class McpManager implements IMcpManager {
     const settingsServers: IMcpServerEntry[] = [];
     const overlayMap = new Map<string, boolean>();
 
-    if (this._settings) {
+    // The user settings are ignored when users can't configure MCP servers.
+    if (this._settings && this._allowUserConfig) {
       const mcpSettings = this._settings.get('mcpSettings').composite as {
         mcp_servers?: IMcpServerSettings[];
       } | null;
@@ -191,6 +200,9 @@ export class McpManager implements IMcpManager {
         'The jupyter-mcp-manager server extension is not available'
       );
     }
+    if (!this._allowUserConfig) {
+      throw new Error('User MCP server configuration is not allowed');
+    }
     await requestAPI<void>('servers', this._serverSettings, {
       method: 'PUT',
       body: JSON.stringify(server),
@@ -211,6 +223,7 @@ export class McpManager implements IMcpManager {
   private _serverSettings: ServerConnection.ISettings;
   private _settings: ISettingRegistry.ISettings | null;
   private _hasBackend: boolean;
+  private _allowUserConfig: boolean;
   private _servers: IMcpServerEntry[];
   private _backendServers: IMcpServerEntry[];
   private _serversChanged = new Signal<IMcpManager, void>(this);
@@ -233,5 +246,9 @@ export namespace McpManager {
      * Defaults to true.
      */
     hasBackend?: boolean;
+    /*
+     * Whether users are allowed to configure MCP servers (default true).
+     */
+    allowUserConfig?: boolean;
   }
 }

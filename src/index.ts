@@ -48,7 +48,19 @@ const plugin: JupyterFrontEndPlugin<IMcpManager> = {
     const hasBackend =
       PageConfig.getOption('jupyterMcpManagerBackend').toLowerCase() === 'true';
 
-    const manager = new McpManager({ serverSettings, settings, hasBackend });
+    // The administrator can lock the user configuration, through the
+    // `McpManagerExtension.allow_user_config` server option, or the
+    // `mcpManagerLockUserConfig` page config option (e.g. in JupyterLite).
+    const allowUserConfig =
+      String(PageConfig.getOption('mcpManagerLockUserConfig')).toLowerCase() !==
+      'true';
+
+    const manager = new McpManager({
+      serverSettings,
+      settings,
+      allowUserConfig,
+      hasBackend
+    });
 
     // Register settings panel
     if (settings) {

@@ -12,6 +12,14 @@ from .mcp_manager import McpServerManager
 class McpServersHandler(APIHandler):
     """Handler for getting all configured MCP servers."""
 
+    def _check_user_config_allowed(self, manager: McpServerManager) -> bool:
+        """Finish the request with a 403 if users can't configure MCP servers."""
+        if manager.allow_user_config:
+            return True
+        self.set_status(403)
+        self.finish(json.dumps({"error": "User MCP server configuration is not allowed"}))
+        return False
+
     @tornado.web.authenticated
     def get(self):
         """Get config-file MCP servers (lab-settings servers are managed by the frontend)."""
@@ -32,13 +40,16 @@ class McpServersHandler(APIHandler):
 
         self.finish(json.dumps({
             "mcp_servers": servers,
-            "count": len(servers)
+            "count": len(servers),
+            "allow_user_config": manager.allow_user_config,
         }))
 
     @tornado.web.authenticated
     def post(self):
         """Save user-level MCP server configurations."""
         manager: McpServerManager = self.settings["mcp_manager"]
+        if not self._check_user_config_allowed(manager):
+            return
 
         try:
             body = json.loads(self.request.body.decode('utf-8'))
@@ -63,6 +74,8 @@ class McpServersHandler(APIHandler):
     def put(self):
         """Update or add a specific MCP server in user configuration."""
         manager: McpServerManager = self.settings["mcp_manager"]
+        if not self._check_user_config_allowed(manager):
+            return
 
         try:
             body = json.loads(self.request.body.decode('utf-8'))
@@ -101,6 +114,8 @@ class McpServersHandler(APIHandler):
     def delete(self):
         """Delete a specific MCP server from user configuration."""
         manager: McpServerManager = self.settings["mcp_manager"]
+        if not self._check_user_config_allowed(manager):
+            return
 
         server_name = self.get_query_argument("name", default=None)
         if not server_name:
