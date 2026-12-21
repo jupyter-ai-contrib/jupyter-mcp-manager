@@ -192,10 +192,11 @@ test.describe('MCP Servers Settings panel', () => {
 
       // Add a server via the UI (source: settings)
       await addServerButton(page).click();
-      await page.getByRole('dialog').waitFor();
-      await page.getByLabel('Name').fill(name);
-      await page.getByLabel('URL').fill('http://localhost:9000/mcp');
-      await page.getByRole('button', { name: 'Save' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await dialog.getByLabel('Name').fill(name);
+      await dialog.getByLabel('URL').fill('http://localhost:9000/mcp');
+      await dialog.getByRole('button', { name: 'Save' }).click();
 
       await expect(
         page.getByRole('listitem').filter({ hasText: name })
